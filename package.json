@@ -16,21 +16,21 @@
     "icons": "node scripts/build-icons.mjs"
   },
   "dependencies": {
-    "mediabunny": "^1.66.5",
+    "mediabunny": "^1.66.7",
     "preact": "^11.3.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/preact": "^3.2.6",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "happy-dom": "^21.0.4",
-    "oxfmt": "^0.82.0",
-    "oxlint": "^1.97.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.3",
     "vitest": "^5.1.2"
   },
   "engines": {
