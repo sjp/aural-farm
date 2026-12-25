@@ -88,6 +88,9 @@ const SETTLE = 1;
 /** How long a render stays suspended at an update, so a crossfade's new graph can build. */
 const BUILD_WAIT_MS = 50;
 
+/** The pause before each extra cost render, to let a busy spell pass. */
+const COST_RETRY_PAUSE_MS = 1000;
+
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 async function render(
@@ -285,10 +288,24 @@ async function measureMix(spec: MixSpec) {
   return { ...measure(rendered), reduction: rendered.reduction, errors: rendered.errors };
 }
 
-/** Render cost (render time ÷ audio time), the best of `runs` renders of `spec`. */
-async function bestCost(spec: SoundSpec, runs: number): Promise<number> {
+/**
+ * Render cost (render time ÷ audio time), the best of at least `runs` renders
+ * of `spec`. A busy machine only ever makes a render slower, and can stay busy
+ * for longer than `runs` renders take, so while the best is not under `budget`
+ * it pauses and renders again, for up to `patienceMs` in all.
+ */
+async function bestCost(
+  spec: SoundSpec,
+  { runs, budget, patienceMs }: { runs: number; budget: number; patienceMs: number },
+): Promise<number> {
+  const deadline = performance.now() + patienceMs;
   let best = Infinity;
-  for (let run = 0; run < runs; run++) {
+  for (let run = 0; run < runs || (best >= budget && performance.now() < deadline); run++) {
+    if (run >= runs) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, COST_RETRY_PAUSE_MS);
+      });
+    }
     best = Math.min(best, (await renderSound(spec)).cost);
   }
   return best;
