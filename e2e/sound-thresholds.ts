@@ -101,7 +101,7 @@ const NOISE_SUB_BASS: Exception = {
     "high-pass takes the rest.",
 };
 
-const EXCEPTIONS: Readonly<Record<string, SoundExceptions>> = {
+const EXCEPTIONS: Readonly<Partial<Record<string, SoundExceptions>>> = {
   "engine-core": {
     extraSets: [
       { name: "power, pulse depth=max", params: { power: 100, pulseDepth: 100 } },

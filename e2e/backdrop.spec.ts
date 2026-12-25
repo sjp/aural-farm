@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/** How long a two-second colour ease may take to show in the shots. */
+const EASE_TIMEOUT = 15_000;
+
 /** The backdrop's pixels as the page shows them: mean colour and the range of brightness. */
 async function backdropPixels(page: Page) {
   // Hides whatever sits in front of the backdrop (the play prompt, a toast) for the shot.
@@ -35,7 +38,7 @@ async function backdropPixels(page: Page) {
   }, png.toString("base64"));
 }
 
-test("draws a soft glow that takes the mix's tint once playing", async ({ page }) => {
+test("draws a soft glow that takes the mix's tint while playing", async ({ page }) => {
   const errors: string[] = [];
   const warnings: string[] = [];
   page.on("pageerror", (error) => {
@@ -52,24 +55,42 @@ test("draws a soft glow that takes the mix's tint once playing", async ({ page }
   const canvas = page.locator("canvas.backdrop");
   await expect(canvas).toBeVisible();
 
-  // Before playing: a dim neutral, darker at the edges, so not all one colour.
-  await expect.poll(async () => (await backdropPixels(page)).max).toBeGreaterThan(8);
-  const neutral = await backdropPixels(page);
-  expect(neutral.max - neutral.min).toBeGreaterThan(4);
-  expect(neutral.max).toBeLessThan(64);
-
   // Playing: Starship Engine Core's blue, once the two-second ease is over.
-  // Where the app offers Tap to play, a click anywhere starts playback; one on the
-  // prompt itself could land after a slow autoplay had started, and pause it.
-  if (await page.getByRole("button", { name: "Tap to play" }).isVisible()) {
+  // Headless Chromium autoplays, but a slow start can offer Tap to play first; a
+  // click anywhere starts playback then, where one on the prompt itself could land
+  // after a slow autoplay had started, and pause it.
+  const playing = page.locator('button[aria-label="Pause"]:not([aria-busy="true"])');
+  const tap = page.getByRole("button", { name: "Tap to play" });
+  await expect(playing.or(tap)).toBeAttached();
+  if (await tap.isVisible()) {
     await page.mouse.click(5, 5);
   }
+  await expect(playing).toBeAttached();
+  // The ease runs on animation frames, which come slowly while parallel browsers
+  // share software rendering, so the shots allow it several times its length.
   await expect
-    .poll(async () => {
-      const [r = 0, , b = 0] = (await backdropPixels(page)).mean;
-      return b - r;
-    })
+    .poll(
+      async () => {
+        const [r = 0, , b = 0] = (await backdropPixels(page)).mean;
+        return b - r;
+      },
+      { timeout: EASE_TIMEOUT },
+    )
     .toBeGreaterThan(8);
+
+  // Paused: back to a dim neutral, darker at the edges, so not all one colour.
+  // Measured after pausing rather than before playing: the autoplay can start the
+  // ease to the tint before a slow runner has taken the first shot.
+  await page.keyboard.press(" ");
+  await expect(playing).toHaveCount(0);
+  await expect(async () => {
+    const neutral = await backdropPixels(page);
+    const [r = 0, , b = 0] = neutral.mean;
+    expect(b - r).toBeLessThan(4);
+    expect(neutral.max).toBeLessThan(64);
+    expect(neutral.max).toBeGreaterThan(8);
+    expect(neutral.max - neutral.min).toBeGreaterThan(4);
+  }).toPass({ timeout: EASE_TIMEOUT });
 
   expect(errors).toEqual([]);
   expect(warnings.filter((w) => w.includes("backdrop"))).toEqual([]);

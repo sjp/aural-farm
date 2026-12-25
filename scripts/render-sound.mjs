@@ -127,7 +127,6 @@ try {
   await page.goto(new URL("e2e/harness.html", base).href);
   await page.waitForFunction(() => "harness" in window);
   const known = await page.evaluate(() =>
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     /** @type {HarnessWindow} */ (/** @type {unknown} */ (window)).harness.listSounds(),
   );
 
@@ -143,7 +142,6 @@ try {
   } else if (target !== undefined && (target.startsWith("#") || target.includes("="))) {
     const hash = target.startsWith("#") ? target : `#${target}`;
     const layers = await page.evaluate(
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       (h) => /** @type {HarnessWindow} */ (/** @type {unknown} */ (window)).harness.mixLayers(h),
       hash,
     );
@@ -178,7 +176,6 @@ try {
     const began = Date.now();
     const pcm = await page.evaluate(
       async (spec) =>
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         /** @type {HarnessWindow} */ (/** @type {unknown} */ (window)).harness.pcm16(spec),
       job.spec,
     );
