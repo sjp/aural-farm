@@ -773,8 +773,8 @@ interface FanOptions {
 const numberOr = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
 
-const isFanType = (value: unknown): value is FanType =>
-  typeof value === "string" && Object.hasOwn(FAN_SPECS, value);
+const isFanType = (value: string): value is FanType => Object.hasOwn(FAN_SPECS, value);
+const FAN_TYPES = Object.keys(FAN_SPECS).filter((key) => isFanType(key));
 
 /** Reads `processorOptions` from the main thread, falling back to safe defaults. */
 export function readFanOptions(raw: unknown): FanOptions {
@@ -782,7 +782,10 @@ export function readFanOptions(raw: unknown): FanOptions {
     typeof raw === "object" && raw !== null ? Reflect.get(raw, key) : undefined;
   const type = get("type");
   return {
-    type: isFanType(type) ? type : "desk",
+    // The spec table's own key, not the equal string sent from the main thread:
+    // looking specs up by that copy each quantum makes Chromium on x64 discard
+    // the kernel's optimized code over and over, at several times the cost.
+    type: FAN_TYPES.find((known) => known === type) ?? "desk",
     seed: Math.trunc(numberOr(get("seed"), 0)),
     offset: numberOr(get("offset"), 0),
   };
